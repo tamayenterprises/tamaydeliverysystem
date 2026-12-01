@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { FormEvent, ReactNode } from 'react'
 import { AddressField } from '../components/AddressField'
 import { drivingDistanceMeters } from '../services/drivingDistance'
 import type { DrivingDistance } from '../services/drivingDistance'
 import { formatQuoteDollars, medianDeliveryQuote } from '../services/quote'
 import type { SelectedAddress } from '../services/places'
+import { saveCheckoutDraft } from '../types/checkout'
 import {
   addDays,
   dateInTimeZone,
@@ -237,6 +239,7 @@ function SectionHeading({ id, number, title }: { id: string; number: string; tit
 }
 
 export function DeliveryRequest() {
+  const navigate = useNavigate()
   const [draft, setDraft] = useState<DeliveryRequestDraft>(loadDraft)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
@@ -587,6 +590,24 @@ export function DeliveryRequest() {
     setDestinationPoint(null)
     setDrivingDistance(null)
     setDistanceNote(null)
+  }
+
+  function continueToCheckout() {
+    if (!quote || !pickupPoint || !destinationPoint) return
+    saveCheckoutDraft({
+      miles: quote.miles,
+      category: draft.packageCategory,
+      weightPounds,
+      lengthInches: Number(draft.lengthInches) || 0,
+      widthInches: Number(draft.widthInches) || 0,
+      heightInches: Number(draft.heightInches) || 0,
+      preference: draft.deliveryPreference,
+      specialHandling: draft.specialHandling,
+      pickupAddress: pickupPoint.formattedAddress,
+      destinationAddress: destinationPoint.formattedAddress,
+      totalCents: quote.totalCents,
+    })
+    navigate('/checkout')
   }
 
   return (
@@ -946,28 +967,21 @@ export function DeliveryRequest() {
           </section>
 
           <section className="border-t border-slate-200 pt-5 sm:pt-6" aria-labelledby="price-heading">
-            <SectionHeading id="price-heading" number="05" title="Estimated price" />
+            <SectionHeading id="price-heading" number="05" title="Total" />
             {quote ? (
               <div className="rounded-lg border border-[#35558f]/20 bg-[#f2f5fa] p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#35558f]">Median local rate</p>
-                <p className="mt-1 font-[Georgia] text-3xl text-[#102342]">{formatQuoteDollars(quote.totalCents)}</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#35558f]">Total</p>
+                <p className="mt-1 font-[Georgia] text-4xl text-[#102342]">{formatQuoteDollars(quote.totalCents)}</p>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {`Median of published local delivery rates for ${quote.miles.toFixed(1)} miles and this ${
+                  {`${quote.miles.toFixed(1)} miles. ${
                     quote.cargoClass === 'courier'
-                      ? 'car-sized parcel'
+                      ? 'Car-sized parcel'
                       : quote.cargoClass === 'lite'
-                        ? 'small shipment'
+                        ? 'Small shipment'
                         : quote.cargoClass === 'pickup'
-                          ? 'two-person load'
-                          : 'large load'
+                          ? 'Two-person load'
+                          : 'Large load'
                   }.`}
-                  {quote.serviceCents > 0 && ` Includes ${formatQuoteDollars(quote.serviceCents)} for the selected timing.`}
-                  {quote.handlingCents > 0 && ` Includes ${formatQuoteDollars(quote.handlingCents)} for special handling.`}
-                </p>
-                <p className="mt-2 text-xs leading-5 text-slate-500">
-                  The cards behind this number are Lugg vehicle fares and Haul courier or appliance fares.
-                  Car-sized parcels also use the midpoint of published same-day courier price bands.
-                  This estimate is not a charge.
                 </p>
                 {distanceNote && <p className="mt-2 text-xs leading-5 text-amber-800">{distanceNote}</p>}
               </div>
@@ -1009,7 +1023,7 @@ export function DeliveryRequest() {
                   .
                 </p>
                 <p className="mt-1 text-xs font-normal text-slate-600">
-                  Checkout is not connected yet. Complete your request before the hold expires.
+                  Continue to checkout to pay before this hold expires.
                 </p>
                 {reservationWarning && (
                   <p className="mt-1 text-xs font-normal text-amber-800">{reservationWarning}</p>
@@ -1035,26 +1049,37 @@ export function DeliveryRequest() {
             >
               Clear
             </button>
-            <button
-              type="submit"
-              disabled={
-                saving
-                || Boolean(reservation)
-                || loadingRules
-                || !scheduleRules
-                || loadingWindows
-              }
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#102342] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1a355c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35558f] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
-            >
-              {saving
-                ? 'Saving delivery request…'
-                : reservation
-                  ? 'Delivery time held'
-                  : draft.deliveryPreference === 'appointment_delivery'
-                    ? 'Save appointment preference'
-                    : 'Save details & hold time'}
-              <span aria-hidden="true">→</span>
-            </button>
+            {quote ? (
+              <button
+                type="button"
+                onClick={continueToCheckout}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#c9a227] px-5 text-sm font-bold text-[#102342] shadow-sm transition hover:bg-[#dfbd4f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35558f] sm:flex-none"
+              >
+                Continue to checkout
+                <span aria-hidden="true">→</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={
+                  saving
+                  || Boolean(reservation)
+                  || loadingRules
+                  || !scheduleRules
+                  || loadingWindows
+                }
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#102342] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#1a355c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35558f] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+              >
+                {saving
+                  ? 'Saving delivery request…'
+                  : reservation
+                    ? 'Delivery time held'
+                    : draft.deliveryPreference === 'appointment_delivery'
+                      ? 'Save appointment preference'
+                      : 'Save details & hold time'}
+                <span aria-hidden="true">→</span>
+              </button>
+            )}
           </div>
         </div>
       </form>
@@ -1064,7 +1089,7 @@ export function DeliveryRequest() {
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 4.5 6v5.5c0 4.2 3.2 7.7 7.5 9.5 4.3-1.8 7.5-5.3 7.5-9.5V6L12 3Z" />
           <path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2 2 4-4" />
         </svg>
-        No payment is collected on this page. Delivery details are stored in this browser, and the selected window is temporarily held by the scheduling service.
+        The total is the amount due. Card details are entered on the checkout page and handled by Stripe.
       </p>
     </main>
   )
