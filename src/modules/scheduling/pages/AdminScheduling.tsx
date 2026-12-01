@@ -199,6 +199,17 @@ export function AdminScheduling() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [noticeVisible, setNoticeVisible] = useState(false)
+
+  useEffect(() => {
+    if (!notice) return
+    const fadeTimer = window.setTimeout(() => setNoticeVisible(false), 500)
+    const clearTimer = window.setTimeout(() => setNotice(null), 800)
+    return () => {
+      window.clearTimeout(fadeTimer)
+      window.clearTimeout(clearTimer)
+    }
+  }, [notice])
 
   const range = useMemo(() => getCalendarRange(anchorDate, view), [anchorDate, view])
   const startDate = formatDateKey(range.start)
@@ -291,8 +302,10 @@ export function AdminScheduling() {
     setSaving(true)
     setError(null)
     setNotice(null)
+    setNoticeVisible(false)
     try {
       await action()
+      setNoticeVisible(true)
       setNotice(successMessage)
       await refresh()
     } catch (cause) {
@@ -507,8 +520,12 @@ export function AdminScheduling() {
           </div>
         )}
         {notice && (
-          <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
-            {notice}
+          <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${noticeVisible ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+            <div className="overflow-hidden">
+              <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
+                {notice}
+              </div>
+            </div>
           </div>
         )}
 
