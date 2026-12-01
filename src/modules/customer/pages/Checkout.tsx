@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from '@stripe/react-stripe-js'
 import { loadStripe } from '@stripe/stripe-js'
 import { formatQuoteDollars } from '../services/quote'
+import { quoteFromCheckoutDraft } from '../services/receipt'
 import { loadCheckoutDraft } from '../types/checkout'
 
 const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY?.trim()
@@ -50,7 +51,7 @@ export function Checkout() {
       {!draft ? (
         <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <p className="text-sm leading-6 text-slate-600">
-            Choose pickup, destination, and package weight on the delivery request before paying.
+            Review the delivery receipt before entering payment details.
           </p>
           <Link
             to="/request"
@@ -61,14 +62,21 @@ export function Checkout() {
         </div>
       ) : (
         <div className="space-y-4">
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#35558f]">Total</p>
-            <p className="mt-1 font-[Georgia] text-4xl text-[#102342]">{formatQuoteDollars(draft.totalCents)}</p>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              {draft.pickupAddress}
-              <span className="mx-2 text-slate-400">to</span>
-              {draft.destinationAddress}
-            </p>
+          <section className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#35558f]">Amount due</p>
+              <p className="mt-1 font-[Georgia] text-4xl text-[#102342]">
+                {formatQuoteDollars(quoteFromCheckoutDraft(draft).totalCents)}
+              </p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">
+                {draft.pickupAddress}
+                <span className="mx-2 text-slate-400">to</span>
+                {draft.destinationAddress}
+              </p>
+            </div>
+            <Link to="/request/review" className="text-sm font-bold text-[#35558f] underline-offset-2 hover:underline">
+              View receipt
+            </Link>
           </section>
 
           {!stripePromise ? (

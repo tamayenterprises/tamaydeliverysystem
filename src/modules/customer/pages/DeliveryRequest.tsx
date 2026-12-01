@@ -4,7 +4,7 @@ import type { FormEvent, ReactNode } from 'react'
 import { AddressField } from '../components/AddressField'
 import { drivingDistanceMeters } from '../services/drivingDistance'
 import type { DrivingDistance } from '../services/drivingDistance'
-import { formatQuoteDollars, medianDeliveryQuote } from '../services/quote'
+import { medianDeliveryQuote } from '../services/quote'
 import type { SelectedAddress } from '../services/places'
 import { saveCheckoutDraft } from '../types/checkout'
 import {
@@ -52,14 +52,102 @@ const initialDraft: DeliveryRequestDraft = {
   specialHandling: '',
 }
 
-function loadDraft(): DeliveryRequestDraft {
+type StoredRequest = DeliveryRequestDraft & {
+  pickupPoint?: SelectedAddress | null
+  destinationPoint?: SelectedAddress | null
+  drivingDistance?: DrivingDistance | null
+}
+
+function isSelectedAddress(value: unknown): value is SelectedAddress {
+  if (!value || typeof value !== 'object') return false
+  const point = value as SelectedAddress
+  return typeof point.placeId === 'string'
+    && typeof point.formattedAddress === 'string'
+    && Number.isFinite(point.latitude)
+    && Number.isFinite(point.longitude)
+}
+
+function isDrivingDistance(value: unknown): value is DrivingDistance {
+  if (!value || typeof value !== 'object') return false
+  const distance = value as DrivingDistance
+  return Number.isFinite(distance.meters)
+    && (distance.source === 'routes' || distance.source === 'estimated')
+}
+
+function readStoredRequest(): {
+  draft: DeliveryRequestDraft
+  pickupPoint: SelectedAddress | null
+  destinationPoint: SelectedAddress | null
+  drivingDistance: DrivingDistance | null
+} {
+  const empty = {
+    draft: initialDraft,
+    pickupPoint: null,
+    destinationPoint: null,
+    drivingDistance: null,
+  }
   const saved = localStorage.getItem(STORAGE_KEY)
-  if (!saved) return initialDraft
+  if (!saved) return empty
 
   try {
-    return { ...initialDraft, ...(JSON.parse(saved) as Partial<DeliveryRequestDraft>) }
+    const parsed = JSON.parse(saved) as StoredRequest
+    const storedText = (value: unknown, fallback: string) => (
+      typeof value === 'string' ? value : fallback
+    )
+    const packageCategory = storedText(parsed.packageCategory, initialDraft.packageCategory)
+    const deliveryPreference = storedText(parsed.deliveryPreference, '')
+    const draft: DeliveryRequestDraft = {
+      ...initialDraft,
+      pickupAddress: storedText(parsed.pickupAddress, ''),
+      pickupContactName: storedText(parsed.pickupContactName, ''),
+      pickupContactPhone: storedText(parsed.pickupContactPhone, ''),
+      destinationAddress: storedText(parsed.destinationAddress, ''),
+      recipientName: storedText(parsed.recipientName, ''),
+      recipientPhone: storedText(parsed.recipientPhone, ''),
+      deliveryPreference: (
+        deliveryPreference === 'earliest_available'
+        || deliveryPreference === 'morning'
+        || deliveryPreference === 'afternoon'
+        || deliveryPreference === 'evening'
+        || deliveryPreference === 'specific_two_hour_window'
+        || deliveryPreference === 'specific_date'
+        || deliveryPreference === 'appointment_delivery'
+      ) ? deliveryPreference : '',
+      deliveryDate: storedText(parsed.deliveryDate, ''),
+      deliveryWindowId: storedText(parsed.deliveryWindowId, ''),
+      packageCategory: (
+        packageCategory === 'box'
+        || packageCategory === 'envelope'
+        || packageCategory === 'furniture'
+        || packageCategory === 'appliance'
+        || packageCategory === 'construction'
+        || packageCategory === 'other'
+      ) ? packageCategory : initialDraft.packageCategory,
+      description: storedText(parsed.description, ''),
+      lengthInches: storedText(parsed.lengthInches, ''),
+      widthInches: storedText(parsed.widthInches, ''),
+      heightInches: storedText(parsed.heightInches, ''),
+      weightPounds: storedText(parsed.weightPounds, ''),
+      specialHandling: storedText(parsed.specialHandling, ''),
+    }
+    const pickupPoint = isSelectedAddress(parsed.pickupPoint)
+      && parsed.pickupPoint.formattedAddress === draft.pickupAddress
+      ? parsed.pickupPoint
+      : null
+    const destinationPoint = isSelectedAddress(parsed.destinationPoint)
+      && parsed.destinationPoint.formattedAddress === draft.destinationAddress
+      ? parsed.destinationPoint
+      : null
+    return {
+      draft,
+      pickupPoint,
+      destinationPoint,
+      drivingDistance: pickupPoint && destinationPoint && isDrivingDistance(parsed.drivingDistance)
+        ? parsed.drivingDistance
+        : null,
+    }
   } catch {
-    return initialDraft
+    return empty
   }
 }
 
@@ -240,7 +328,8 @@ function SectionHeading({ id, number, title }: { id: string; number: string; tit
 
 export function DeliveryRequest() {
   const navigate = useNavigate()
-  const [draft, setDraft] = useState<DeliveryRequestDraft>(loadDraft)
+  const [storedRequest] = useState(readStoredRequest)
+  const [draft, setDraft] = useState<DeliveryRequestDraft>(storedRequest.draft)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saved, setSaved] = useState(false)
   const [availabilityLoadingDate, setAvailabilityLoadingDate] = useState(draft.deliveryDate)
@@ -252,9 +341,9 @@ export function DeliveryRequest() {
   const [reservation, setReservation] = useState<ReservationHandle | null>(null)
   const [reservedWindow, setReservedWindow] = useState<AvailableWindow | null>(null)
   const [reservationWarning, setReservationWarning] = useState<string | null>(null)
-  const [pickupPoint, setPickupPoint] = useState<SelectedAddress | null>(null)
-  const [destinationPoint, setDestinationPoint] = useState<SelectedAddress | null>(null)
-  const [drivingDistance, setDrivingDistance] = useState<DrivingDistance | null>(null)
+  const [pickupPoint, setPickupPoint] = useState<SelectedAddress | null>(storedRequest.pickupPoint)
+  const [destinationPoint, setDestinationPoint] = useState<SelectedAddress | null>(storedRequest.destinationPoint)
+  const [drivingDistance, setDrivingDistance] = useState<DrivingDistance | null>(storedRequest.drivingDistance)
   const [distanceNote, setDistanceNote] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
 
@@ -452,7 +541,12 @@ export function DeliveryRequest() {
 
       if (draft.deliveryPreference === 'appointment_delivery') {
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(draft))
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ...draft,
+          pickupPoint,
+          destinationPoint,
+          drivingDistance,
+        }))
         } catch (cause) {
           throw new Error(`Your appointment preference could not be saved in this browser: ${errorMessage(cause)}`)
         }
@@ -471,7 +565,12 @@ export function DeliveryRequest() {
       }
 
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(draft))
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ...draft,
+          pickupPoint,
+          destinationPoint,
+          drivingDistance,
+        }))
       } catch (cause) {
         throw new Error(`Your delivery details could not be saved in this browser: ${errorMessage(cause)}`)
       }
@@ -487,6 +586,9 @@ export function DeliveryRequest() {
             ...draft,
             deliveryDate: draft.deliveryDate || window.service_date,
             deliveryWindowId: window.id,
+            pickupPoint,
+            destinationPoint,
+            drivingDistance,
           }),
         )
       } catch {
@@ -592,8 +694,20 @@ export function DeliveryRequest() {
     setDistanceNote(null)
   }
 
-  function continueToCheckout() {
-    if (!quote || !pickupPoint || !destinationPoint) return
+  function reviewTotal() {
+    if (!quote || !pickupPoint || !destinationPoint || !drivingDistance) return
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...draft,
+        pickupAddress: pickupPoint.formattedAddress,
+        destinationAddress: destinationPoint.formattedAddress,
+        pickupPoint,
+        destinationPoint,
+        drivingDistance,
+      }))
+    } catch {
+      setScheduleError('This browser could not keep the delivery details for editing.')
+    }
     saveCheckoutDraft({
       miles: quote.miles,
       category: draft.packageCategory,
@@ -606,8 +720,15 @@ export function DeliveryRequest() {
       pickupAddress: pickupPoint.formattedAddress,
       destinationAddress: destinationPoint.formattedAddress,
       totalCents: quote.totalCents,
+      description: draft.description,
+      pickupContactName: draft.pickupContactName,
+      pickupContactPhone: draft.pickupContactPhone,
+      recipientName: draft.recipientName,
+      recipientPhone: draft.recipientPhone,
+      deliveryDate: draft.deliveryDate,
+      distanceEstimated: drivingDistance.source === 'estimated',
     })
-    navigate('/checkout')
+    navigate('/request/review')
   }
 
   return (
@@ -621,7 +742,7 @@ export function DeliveryRequest() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
           Choose when you need the delivery, then share pickup, destination, and package
-          details. You can review your options before confirming.
+          details. The next page is a receipt with the amount due.
         </p>
       </div>
 
@@ -904,6 +1025,11 @@ export function DeliveryRequest() {
                 />
               </FormField>
             </div>
+            {pickupPoint && destinationPoint && !drivingDistance && (
+              <p role="status" className="mt-3 text-sm text-slate-600">
+                {distanceNote ?? 'Checking the driving distance…'}
+              </p>
+            )}
           </section>
           <section className="border-t border-slate-200 pt-5 sm:pt-6" aria-labelledby="package-heading">
             <SectionHeading id="package-heading" number="04" title="Package" />
@@ -965,38 +1091,6 @@ export function DeliveryRequest() {
               </FormField>
             </div>
           </section>
-
-          <section className="border-t border-slate-200 pt-5 sm:pt-6" aria-labelledby="price-heading">
-            <SectionHeading id="price-heading" number="05" title="Total" />
-            {quote ? (
-              <div className="rounded-lg border border-[#35558f]/20 bg-[#f2f5fa] p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#35558f]">Total</p>
-                <p className="mt-1 font-[Georgia] text-4xl text-[#102342]">{formatQuoteDollars(quote.totalCents)}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {`${quote.miles.toFixed(1)} miles. ${
-                    quote.cargoClass === 'courier'
-                      ? 'Car-sized parcel'
-                      : quote.cargoClass === 'lite'
-                        ? 'Small shipment'
-                        : quote.cargoClass === 'pickup'
-                          ? 'Two-person load'
-                          : 'Large load'
-                  }.`}
-                </p>
-                {distanceNote && <p className="mt-2 text-xs leading-5 text-amber-800">{distanceNote}</p>}
-              </div>
-            ) : (
-              <p className="text-sm leading-6 text-slate-600">
-                {!pickupPoint || !destinationPoint
-                  ? 'Choose a suggested pickup address and destination to price the drive.'
-                  : distanceNote && !drivingDistance
-                    ? distanceNote
-                    : !drivingDistance
-                      ? 'Checking the driving distance…'
-                      : 'Enter a package weight greater than zero to see the price.'}
-              </p>
-            )}
-          </section>
         </div>
         </fieldset>
 
@@ -1023,7 +1117,7 @@ export function DeliveryRequest() {
                   .
                 </p>
                 <p className="mt-1 text-xs font-normal text-slate-600">
-                  Continue to checkout to pay before this hold expires.
+                  Review the receipt and pay before this hold expires.
                 </p>
                 {reservationWarning && (
                   <p className="mt-1 text-xs font-normal text-amber-800">{reservationWarning}</p>
@@ -1036,7 +1130,9 @@ export function DeliveryRequest() {
               </p>
             ) : (
               <p className="text-xs leading-5 text-slate-500">
-                Your details stay in this browser. Non-appointment choices hold a matching delivery time when saved.
+                {pickupPoint && destinationPoint && drivingDistance && !quote
+                  ? 'Enter a package weight to review the amount due.'
+                  : 'Your details stay in this browser. The receipt on the next page shows the amount due.'}
               </p>
             )}
           </div>
@@ -1052,10 +1148,10 @@ export function DeliveryRequest() {
             {quote ? (
               <button
                 type="button"
-                onClick={continueToCheckout}
+                onClick={reviewTotal}
                 className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#c9a227] px-5 text-sm font-bold text-[#102342] shadow-sm transition hover:bg-[#dfbd4f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35558f] sm:flex-none"
               >
-                Continue to checkout
+                Review total
                 <span aria-hidden="true">→</span>
               </button>
             ) : (
@@ -1089,7 +1185,7 @@ export function DeliveryRequest() {
           <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 4.5 6v5.5c0 4.2 3.2 7.7 7.5 9.5 4.3-1.8 7.5-5.3 7.5-9.5V6L12 3Z" />
           <path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2 2 4-4" />
         </svg>
-        The total is the amount due. Card details are entered on the checkout page and handled by Stripe.
+        The receipt shows how the amount due was calculated. Card details are entered at checkout and handled by Stripe.
       </p>
     </main>
   )
