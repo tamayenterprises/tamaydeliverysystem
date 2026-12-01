@@ -177,7 +177,7 @@ const deliveryPreferenceOptions: Array<{
   {
     value: 'earliest_available',
     label: 'Earliest Available',
-    description: 'Deliver as soon as operationally possible.',
+    description: '',
   },
   {
     value: 'morning',
@@ -484,7 +484,7 @@ export function DeliveryRequest() {
     if (!bounds) return []
     return [{
       ...option,
-      description: `Preferred delivery between ${formatPeriodRange(bounds)}.`,
+      description: formatPeriodRange(bounds),
     }]
   })
   const selectedWindow = choosingPublishedTime
@@ -862,9 +862,11 @@ export function DeliveryRequest() {
                   />
                   <span>
                     <span className="block text-sm font-bold text-[#102342]">{option.label}</span>
-                    <span className="mt-0.5 block text-xs leading-5 text-slate-600">
-                      {option.description}
-                    </span>
+                    {option.description && (
+                      <span className="mt-0.5 block text-xs leading-5 text-slate-600">
+                        {option.description}
+                      </span>
+                    )}
                   </span>
                 </label>
               ))}
