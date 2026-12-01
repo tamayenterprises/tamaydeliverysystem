@@ -1,7 +1,7 @@
-import type { DeliveryPreference, PackageCategory } from '../types/deliveryRequest'
+import type { PackageCategory } from '../types/deliveryRequest'
 import type { CargoClass } from './quote'
 import { formatQuoteDollars } from './quote'
-import { cargoLabel, categoryLabel, preferenceLabel } from './receipt'
+import { cargoLabel, categoryLabel } from './receipt'
 
 export const FORMSPREE_FORM_ID = 'xbgondba'
 
@@ -13,8 +13,6 @@ export type DeliveryNotice = {
   'Destination address': string
   'Recipient name': string
   'Recipient phone': string
-  Schedule: string
-  'Delivery date': string
   Package: string
   Description: string
   'Length (in)': string
@@ -36,18 +34,6 @@ function inches(value: number): string {
   return Number.isFinite(value) && value > 0 ? String(value) : 'Not provided'
 }
 
-function deliveryDateLabel(value: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return 'Not selected'
-  const [, year, month, day] = match
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${year}-${month}-${day}T00:00:00Z`))
-}
-
 export function deliveryNotice(input: {
   pickupAddress: string
   pickupContactName: string
@@ -55,9 +41,6 @@ export function deliveryNotice(input: {
   destinationAddress: string
   recipientName: string
   recipientPhone: string
-  preference: DeliveryPreference | ''
-  scheduleDetail?: string
-  deliveryDate: string
   category: PackageCategory
   description: string
   lengthInches: number
@@ -83,10 +66,6 @@ export function deliveryNotice(input: {
     'Destination address': input.destinationAddress,
     'Recipient name': provided(input.recipientName),
     'Recipient phone': provided(input.recipientPhone),
-    Schedule: input.scheduleDetail
-      ? `${preferenceLabel(input.preference)}, ${input.scheduleDetail}`
-      : preferenceLabel(input.preference),
-    'Delivery date': deliveryDateLabel(input.deliveryDate),
     Package: categoryLabel(input.category),
     Description: provided(input.description),
     'Length (in)': inches(input.lengthInches),
