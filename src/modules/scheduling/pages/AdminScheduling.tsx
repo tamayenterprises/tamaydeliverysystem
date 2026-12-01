@@ -67,10 +67,10 @@ const initialWindowDraft: WindowDraft = {
 }
 
 const initialSettingsDraft: SettingsDraft = {
-  time_zone: '',
-  minimum_advance_minutes: '',
-  maximum_advance_days: '',
-  reservation_hold_minutes: '',
+  time_zone: 'America/New_York',
+  minimum_advance_minutes: '120',
+  maximum_advance_days: '30',
+  reservation_hold_minutes: '15',
 }
 
 const inputClass =
@@ -90,11 +90,20 @@ function messageFrom(error: unknown): string {
 function buildHoursDraft(hours: OperatingHours[]): HoursDraft[] {
   return weekdayNames.map((_, weekday) => {
     const saved = hours.find((item) => item.weekday === weekday)
+    if (saved) {
+      return {
+        weekday: weekday as Weekday,
+        is_open: saved.is_open,
+        opens_at: saved.opens_at,
+        closes_at: saved.closes_at,
+      }
+    }
+    const open = weekday >= 1 && weekday <= 5
     return {
       weekday: weekday as Weekday,
-      is_open: saved?.is_open ?? false,
-      opens_at: saved?.opens_at ?? null,
-      closes_at: saved?.closes_at ?? null,
+      is_open: open,
+      opens_at: open ? '08:00' : null,
+      closes_at: open ? '20:00' : null,
     }
   })
 }
@@ -485,6 +494,12 @@ export function AdminScheduling() {
           </div>
         )}
 
+        {schedule && !schedule.settings && (
+          <div role="status" className="rounded-lg border border-[#e7d7a1] bg-[#fbf8f1] p-4 text-sm leading-6 text-[#5c4a12]">
+            Save the company time zone under Closures &amp; rules, then set operating hours and delivery windows. Customers can choose only the windows you save.
+          </div>
+        )}
+
         {loading ? (
           <div role="status" className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-500 shadow-sm">
             Loading scheduling data…
@@ -720,7 +735,7 @@ export function AdminScheduling() {
 
             {activeTab === 'windows' && (
               <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,.7fr)]">
-                <SectionCard title="Recurring delivery windows" detail="Windows repeat on the selected weekday and are materialized in the configured time zone. Overlapping windows on a day are rejected.">
+                <SectionCard title="Recurring delivery windows" detail="These start and end times are the choices customers see on the delivery request. A window must fit inside that day's operating hours.">
                   {schedule?.templates.length ? (
                     <div className="divide-y divide-slate-100">
                       {schedule.templates.map((template) => (
