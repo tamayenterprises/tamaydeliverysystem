@@ -966,6 +966,10 @@ export function DeliveryRequest() {
                       </p>
                     )}
                   </>
+                ) : !scheduleRules ? (
+                  <p className="text-sm leading-6 text-slate-600">
+                    This requested time is sent with the delivery. Tamay confirms the exact window.
+                  </p>
                 ) : matchingWindows.length === 0 ? (
                   <p className="text-sm text-slate-600">
                     No available times match this preference on the selected date. Choose another date or delivery preference.
