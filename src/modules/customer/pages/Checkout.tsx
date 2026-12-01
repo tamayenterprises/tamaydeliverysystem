@@ -133,7 +133,6 @@ function PaymentForm({ amountLabel }: { amountLabel: string }) {
             postal_code: postalCode.trim(),
           },
         },
-        returnUrl: `${window.location.origin}/checkout/return?session_id={CHECKOUT_SESSION_ID}`,
       })
       if (result.type === 'error') {
         setFormError(result.error.message)
