@@ -74,7 +74,7 @@ const initialSettingsDraft: SettingsDraft = {
 }
 
 const inputClass =
-  'mt-1.5 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-[#12233d] outline-none focus:border-[#35558f] focus:ring-2 focus:ring-[#35558f]/15'
+  'mt-1.5 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-[#12233d] scheme-light outline-none focus:border-[#35558f] focus:ring-2 focus:ring-[#35558f]/15'
 const tabLabels: Array<{ id: AdminTab; label: string }> = [
   { id: 'calendar', label: 'Calendar' },
   { id: 'hours', label: 'Operating hours' },
@@ -642,7 +642,7 @@ export function AdminScheduling() {
                           setSelectedDate(event.target.value)
                           if (event.target.value) setAnchorDate(parseDateKey(event.target.value))
                         }}
-                        className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm"
+                        className="min-h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-[#12233d] scheme-light"
                       />
                     </div>
                   )}
@@ -709,14 +709,14 @@ export function AdminScheduling() {
                             aria-label={`${formatDayName(hours.weekday)} opens`}
                             value={formatTimeInput(hours.opens_at)}
                             onChange={(event) => setHoursDraft((current) => current.map((item) => item.weekday === hours.weekday ? { ...item, opens_at: event.target.value } : item))}
-                            className="min-h-10 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs sm:text-sm"
+                            className="min-h-10 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs text-[#12233d] scheme-light sm:text-sm"
                           />
                           <input
                             type="time"
                             aria-label={`${formatDayName(hours.weekday)} closes`}
                             value={formatTimeInput(hours.closes_at)}
                             onChange={(event) => setHoursDraft((current) => current.map((item) => item.weekday === hours.weekday ? { ...item, closes_at: event.target.value } : item))}
-                            className="min-h-10 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs sm:text-sm"
+                            className="min-h-10 min-w-0 rounded-md border border-slate-300 bg-white px-2 text-xs text-[#12233d] scheme-light sm:text-sm"
                           />
                         </>
                       ) : (
