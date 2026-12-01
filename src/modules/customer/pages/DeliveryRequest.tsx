@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { AddressField } from '../components/AddressField'
+import { drivingDistanceMeters } from '../services/drivingDistance'
+import type { DrivingDistance } from '../services/drivingDistance'
+import { formatQuoteDollars, medianDeliveryQuote } from '../services/quote'
+import type { SelectedAddress } from '../services/places'
 import {
   addDays,
   dateInTimeZone,
@@ -244,6 +249,10 @@ export function DeliveryRequest() {
   const [reservation, setReservation] = useState<ReservationHandle | null>(null)
   const [reservedWindow, setReservedWindow] = useState<AvailableWindow | null>(null)
   const [reservationWarning, setReservationWarning] = useState<string | null>(null)
+  const [pickupPoint, setPickupPoint] = useState<SelectedAddress | null>(null)
+  const [destinationPoint, setDestinationPoint] = useState<SelectedAddress | null>(null)
+  const [drivingDistance, setDrivingDistance] = useState<DrivingDistance | null>(null)
+  const [distanceNote, setDistanceNote] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
 
   useEffect(() => {
@@ -514,6 +523,55 @@ export function DeliveryRequest() {
     }
   }
 
+  useEffect(() => {
+    if (!pickupPoint || !destinationPoint) return
+
+    let active = true
+    drivingDistanceMeters(pickupPoint, destinationPoint)
+      .then((distance) => {
+        if (!active) return
+        setDrivingDistance(distance)
+        setDistanceNote(
+          distance.source === 'routes'
+            ? null
+            : 'Driving directions were unavailable, so the miles are an estimate from the two locations.',
+        )
+      })
+      .catch((cause: unknown) => {
+        if (!active) return
+        setDrivingDistance(null)
+        setDistanceNote(cause instanceof Error ? cause.message : 'Driving distance is unavailable.')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [pickupPoint, destinationPoint])
+
+  const weightPounds = Number(draft.weightPounds)
+  const quote = useMemo(() => {
+    if (!drivingDistance || !Number.isFinite(weightPounds) || weightPounds <= 0) return null
+    return medianDeliveryQuote({
+      miles: drivingDistance.meters / 1609.344,
+      category: draft.packageCategory,
+      weightPounds,
+      lengthInches: Number(draft.lengthInches),
+      widthInches: Number(draft.widthInches),
+      heightInches: Number(draft.heightInches),
+      preference: draft.deliveryPreference,
+      specialHandling: draft.specialHandling,
+    })
+  }, [
+    drivingDistance,
+    draft.packageCategory,
+    weightPounds,
+    draft.lengthInches,
+    draft.widthInches,
+    draft.heightInches,
+    draft.deliveryPreference,
+    draft.specialHandling,
+  ])
+
   function clearDraft() {
     localStorage.removeItem(STORAGE_KEY)
     setDraft(initialDraft)
@@ -525,6 +583,10 @@ export function DeliveryRequest() {
     setReservedWindow(null)
     setReservationWarning(null)
     setScheduleError(null)
+    setPickupPoint(null)
+    setDestinationPoint(null)
+    setDrivingDistance(null)
+    setDistanceNote(null)
   }
 
   return (
@@ -544,7 +606,7 @@ export function DeliveryRequest() {
 
       <form
         onSubmit={saveDraft}
-        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(16,35,66,0.07)]"
+        className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(16,35,66,0.07)]"
       >
         <fieldset disabled={saving || Boolean(reservation)} className="m-0 min-w-0 border-0 p-0">
         <div className="space-y-5 p-4 sm:space-y-6 sm:p-6 md:p-7">
@@ -729,16 +791,27 @@ export function DeliveryRequest() {
             <SectionHeading id="pickup-heading" number="02" title="Pickup" />
             <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-4">
               <div className="col-span-2">
-                <FormField label="Pickup address" error={errors.pickupAddress}>
-                  <input
-                    className={fieldClass}
-                    autoComplete="street-address"
-                    value={draft.pickupAddress}
-                    onChange={(event) => updateField('pickupAddress', event.target.value)}
-                    placeholder="Street, city, state, ZIP code"
-                    aria-invalid={Boolean(errors.pickupAddress)}
-                  />
-                </FormField>
+                <label htmlFor="pickup-address" className="block text-xs font-semibold text-slate-700 sm:text-sm">
+                  Pickup address
+                </label>
+                <AddressField
+                  id="pickup-address"
+                  value={draft.pickupAddress}
+                  placeholder="Street, city, state, ZIP code"
+                  invalid={Boolean(errors.pickupAddress)}
+                  onValueChange={(value) => {
+                    updateField('pickupAddress', value)
+                    setPickupPoint((current) => current?.formattedAddress === value ? current : null)
+                    setDrivingDistance(null)
+                  }}
+                  onPlaceSelect={(place) => {
+                    setPickupPoint(place)
+                    setDistanceNote(null)
+                  }}
+                />
+                {errors.pickupAddress && (
+                  <span className="mt-1.5 block text-xs font-medium text-rose-700">{errors.pickupAddress}</span>
+                )}
               </div>
               <FormField label="Contact name" error={errors.pickupContactName}>
                 <input
@@ -767,16 +840,27 @@ export function DeliveryRequest() {
             <SectionHeading id="destination-heading" number="03" title="Destination" />
             <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-4">
               <div className="col-span-2">
-                <FormField label="Destination address" error={errors.destinationAddress}>
-                  <input
-                    className={fieldClass}
-                    autoComplete="street-address"
-                    value={draft.destinationAddress}
-                    onChange={(event) => updateField('destinationAddress', event.target.value)}
-                    placeholder="Street, city, state, ZIP code"
-                    aria-invalid={Boolean(errors.destinationAddress)}
-                  />
-                </FormField>
+                <label htmlFor="destination-address" className="block text-xs font-semibold text-slate-700 sm:text-sm">
+                  Destination address
+                </label>
+                <AddressField
+                  id="destination-address"
+                  value={draft.destinationAddress}
+                  placeholder="Street, city, state, ZIP code"
+                  invalid={Boolean(errors.destinationAddress)}
+                  onValueChange={(value) => {
+                    updateField('destinationAddress', value)
+                    setDestinationPoint((current) => current?.formattedAddress === value ? current : null)
+                    setDrivingDistance(null)
+                  }}
+                  onPlaceSelect={(place) => {
+                    setDestinationPoint(place)
+                    setDistanceNote(null)
+                  }}
+                />
+                {errors.destinationAddress && (
+                  <span className="mt-1.5 block text-xs font-medium text-rose-700">{errors.destinationAddress}</span>
+                )}
               </div>
               <FormField label="Recipient name" error={errors.recipientName}>
                 <input
@@ -859,6 +943,45 @@ export function DeliveryRequest() {
                 />
               </FormField>
             </div>
+          </section>
+
+          <section className="border-t border-slate-200 pt-5 sm:pt-6" aria-labelledby="price-heading">
+            <SectionHeading id="price-heading" number="05" title="Estimated price" />
+            {quote ? (
+              <div className="rounded-lg border border-[#35558f]/20 bg-[#f2f5fa] p-4">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#35558f]">Median local rate</p>
+                <p className="mt-1 font-[Georgia] text-3xl text-[#102342]">{formatQuoteDollars(quote.totalCents)}</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  {`Median of published local delivery rates for ${quote.miles.toFixed(1)} miles and this ${
+                    quote.cargoClass === 'courier'
+                      ? 'car-sized parcel'
+                      : quote.cargoClass === 'lite'
+                        ? 'small shipment'
+                        : quote.cargoClass === 'pickup'
+                          ? 'two-person load'
+                          : 'large load'
+                  }.`}
+                  {quote.serviceCents > 0 && ` Includes ${formatQuoteDollars(quote.serviceCents)} for the selected timing.`}
+                  {quote.handlingCents > 0 && ` Includes ${formatQuoteDollars(quote.handlingCents)} for special handling.`}
+                </p>
+                <p className="mt-2 text-xs leading-5 text-slate-500">
+                  The cards behind this number are Lugg vehicle fares and Haul courier or appliance fares.
+                  Car-sized parcels also use the midpoint of published same-day courier price bands.
+                  This estimate is not a charge.
+                </p>
+                {distanceNote && <p className="mt-2 text-xs leading-5 text-amber-800">{distanceNote}</p>}
+              </div>
+            ) : (
+              <p className="text-sm leading-6 text-slate-600">
+                {!pickupPoint || !destinationPoint
+                  ? 'Choose a suggested pickup address and destination to price the drive.'
+                  : distanceNote && !drivingDistance
+                    ? distanceNote
+                    : !drivingDistance
+                      ? 'Checking the driving distance…'
+                      : 'Enter a package weight greater than zero to see the price.'}
+              </p>
+            )}
           </section>
         </div>
         </fieldset>
