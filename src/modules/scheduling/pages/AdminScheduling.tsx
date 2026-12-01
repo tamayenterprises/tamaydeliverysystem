@@ -84,7 +84,25 @@ const tabLabels: Array<{ id: AdminTab; label: string }> = [
 ]
 
 function messageFrom(error: unknown): string {
-  return error instanceof Error ? error.message : 'The scheduling request failed.'
+  const record = typeof error === 'object' && error !== null
+    ? error as { message?: unknown; details?: unknown }
+    : null
+  const message = typeof record?.message === 'string' ? record.message : ''
+  const details = typeof record?.details === 'string' ? record.details : ''
+  const text = `${message} ${details}`.trim()
+  if (text.includes('must fit within')) {
+    return 'That delivery window has to sit inside the open hours for that day. Widen the operating hours first, then save the window.'
+  }
+  if (text.includes('cannot overlap')) {
+    return 'That delivery window overlaps another window on the same day. Change the start or end so the windows do not overlap.'
+  }
+  if (text.includes('cannot exclude an existing')) {
+    return 'Those hours would cut off a delivery window that is already saved. Change or turn off that window first, then save the hours.'
+  }
+  if (text.includes('row-level security') || text.includes('permission denied')) {
+    return 'This account cannot change the schedule. Sign out, then sign in again with the administrator account.'
+  }
+  return text || 'The scheduling request failed.'
 }
 
 function buildHoursDraft(hours: OperatingHours[]): HoursDraft[] {

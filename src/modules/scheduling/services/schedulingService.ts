@@ -88,9 +88,18 @@ export async function saveOperatingHours(
 export async function saveWindowTemplate(
   template: Omit<WindowTemplate, 'id' | 'created_at' | 'updated_at'> & { id?: string },
 ): Promise<void> {
-  const { error } = await requireSupabase()
-    .from('delivery_window_templates')
-    .upsert(template, { onConflict: 'id' })
+  const client = requireSupabase()
+  const payload = {
+    weekday: template.weekday,
+    label: template.label,
+    starts_at: template.starts_at,
+    ends_at: template.ends_at,
+    maximum_capacity: template.maximum_capacity,
+    is_enabled: template.is_enabled,
+  }
+  const { error } = template.id
+    ? await client.from('delivery_window_templates').update(payload).eq('id', template.id)
+    : await client.from('delivery_window_templates').insert(payload)
   if (error) throw error
 }
 
