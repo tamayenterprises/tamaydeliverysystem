@@ -83,7 +83,7 @@ export async function POST(request) {
     const stripe = stripeClient()
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      ui_mode: 'embedded_page',
+      ui_mode: 'elements',
       integration_identifier: `tamay_delivery_${randomLetters(8)}`,
       line_items: [
         {
