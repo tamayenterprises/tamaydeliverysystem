@@ -24,13 +24,6 @@ export function CustomerLayout() {
 
           <nav aria-label="Main navigation" className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <NavLink
-              to="/admin/scheduling"
-              className="inline-flex min-h-10 items-center rounded-md px-2.5 py-2 text-xs font-semibold text-slate-600 transition hover:text-[#35558f] sm:px-3 sm:text-sm"
-            >
-              <span className="sm:hidden">Admin</span>
-              <span className="hidden sm:inline">Admin sign in</span>
-            </NavLink>
-            <NavLink
               to="/"
               end
               className={({ isActive }) =>
@@ -52,6 +45,18 @@ export function CustomerLayout() {
               }
             >
               Request delivery
+            </NavLink>
+            <NavLink
+              to="/admin/scheduling"
+              aria-label="Admin sign in"
+              title="Admin sign in"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-300 text-[#102342] transition hover:border-[#35558f] hover:text-[#35558f] sm:h-11 sm:w-11"
+            >
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="10" r="3" />
+                <path strokeLinecap="round" d="M6.8 18.4a6 6 0 0 1 10.4 0" />
+              </svg>
             </NavLink>
           </nav>
         </div>
