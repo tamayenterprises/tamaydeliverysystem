@@ -4,7 +4,7 @@ import { loadStripe } from '@stripe/stripe-js'
 import { CheckoutElementsProvider, PaymentElement, useCheckoutElements } from '@stripe/react-stripe-js/checkout'
 import { formatQuoteDollars } from '../services/quote'
 import { quoteFromCheckoutDraft } from '../services/receipt'
-import { loadCheckoutDraft, type CheckoutDraft } from '../types/checkout'
+import { checkoutContactFromDraft, loadCheckoutDraft, type CheckoutDraft } from '../types/checkout'
 
 const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null
@@ -87,12 +87,18 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   )
 }
 
-function PaymentForm({ amountLabel }: { amountLabel: string }) {
+function PaymentForm({
+  amountLabel,
+  contact,
+}: {
+  amountLabel: string
+  contact: { name: string; email: string; phone: string }
+}) {
   const navigate = useNavigate()
   const checkoutState = useCheckoutElements()
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
+  const [name, setName] = useState(contact.name)
+  const [email, setEmail] = useState(contact.email)
+  const [phone, setPhone] = useState(contact.phone)
   const [line1, setLine1] = useState('')
   const [city, setCity] = useState('')
   const [state, setState] = useState('')
@@ -340,7 +346,10 @@ export function Checkout() {
                 elementsOptions: { appearance: stripeAppearance },
               }}
             >
-              <PaymentForm amountLabel={formatQuoteDollars(quote.totalCents)} />
+              <PaymentForm
+                amountLabel={formatQuoteDollars(quote.totalCents)}
+                contact={checkoutContactFromDraft(draft)}
+              />
             </CheckoutElementsProvider>
           )}
         </div>
