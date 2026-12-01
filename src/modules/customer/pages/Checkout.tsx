@@ -101,7 +101,7 @@ function PaymentForm({ amountLabel }: { amountLabel: string }) {
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const ready = checkoutState.type === 'success' && checkoutState.checkout.canConfirm
+  const ready = checkoutState.type === 'success'
   const stripeMessage = checkoutState.type === 'error' ? checkoutState.error.message : null
 
   async function pay(event: FormEvent<HTMLFormElement>) {
