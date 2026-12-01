@@ -33,7 +33,7 @@ export function AddressField({
   const [error, setError] = useState<string | null>(null)
   const sessionToken = useRef(crypto.randomUUID())
   const requestId = useRef(0)
-  const confirmedValue = useRef<string | null>(null)
+  const confirmedValue = useRef<string | null>(value)
 
   useEffect(() => {
     if (value === confirmedValue.current || !placesConfiguration.isComplete || value.trim().length < 3) {
