@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { FormEvent, ReactNode } from 'react'
+import { useSubmit } from '@formspree/react'
 import { AddressField } from '../components/AddressField'
+import { deliveryNotice, FORMSPREE_FORM_ID } from '../services/deliveryNotice'
+import type { DeliveryNotice } from '../services/deliveryNotice'
 import { drivingDistanceMeters } from '../services/drivingDistance'
 import type { DrivingDistance } from '../services/drivingDistance'
 import { medianDeliveryQuote } from '../services/quote'
@@ -345,6 +348,10 @@ export function DeliveryRequest() {
   const [destinationPoint, setDestinationPoint] = useState<SelectedAddress | null>(storedRequest.destinationPoint)
   const [drivingDistance, setDrivingDistance] = useState<DrivingDistance | null>(storedRequest.drivingDistance)
   const [distanceNote, setDistanceNote] = useState<string | null>(null)
+  const [noticeError, setNoticeError] = useState<string | null>(null)
+  const [notifying, setNotifying] = useState(false)
+  const notifyingRef = useRef(false)
+  const submitDeliveryNotice = useSubmit<DeliveryNotice>(FORMSPREE_FORM_ID)
   const [now] = useState(() => Date.now())
 
   useEffect(() => {
@@ -692,10 +699,48 @@ export function DeliveryRequest() {
     setDestinationPoint(null)
     setDrivingDistance(null)
     setDistanceNote(null)
+    setNoticeError(null)
   }
 
-  function reviewTotal() {
-    if (!quote || !pickupPoint || !destinationPoint || !drivingDistance) return
+  async function reviewTotal() {
+    if (!quote || !pickupPoint || !destinationPoint || !drivingDistance || notifyingRef.current) return
+    notifyingRef.current = true
+    setNotifying(true)
+    setNoticeError(null)
+    try {
+      const result = await submitDeliveryNotice(deliveryNotice({
+        pickupAddress: pickupPoint.formattedAddress,
+        pickupContactName: draft.pickupContactName,
+        pickupContactPhone: draft.pickupContactPhone,
+        destinationAddress: destinationPoint.formattedAddress,
+        recipientName: draft.recipientName,
+        recipientPhone: draft.recipientPhone,
+        preference: draft.deliveryPreference,
+        deliveryDate: draft.deliveryDate,
+        category: draft.packageCategory,
+        description: draft.description,
+        lengthInches: Number(draft.lengthInches) || 0,
+        widthInches: Number(draft.widthInches) || 0,
+        heightInches: Number(draft.heightInches) || 0,
+        weightPounds,
+        specialHandling: draft.specialHandling,
+        miles: quote.miles,
+        cargoClass: quote.cargoClass,
+        totalCents: quote.totalCents,
+        distanceEstimated: drivingDistance.source === 'estimated',
+      }))
+      if (result.kind === 'error') {
+        const message = result.getFormErrors().map((error) => error.message).filter(Boolean).join(' ')
+        setNoticeError(message || 'This request could not be sent. Please try Review total again.')
+        return
+      }
+    } catch {
+      setNoticeError('This request could not be sent. Please try Review total again.')
+      return
+    } finally {
+      notifyingRef.current = false
+      setNotifying(false)
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         ...draft,
@@ -731,6 +776,15 @@ export function DeliveryRequest() {
     navigate('/request/review')
   }
 
+  function submitRequest(event: FormEvent<HTMLFormElement>) {
+    if (quote && pickupPoint && destinationPoint && drivingDistance) {
+      event.preventDefault()
+      void reviewTotal()
+      return
+    }
+    void saveDraft(event)
+  }
+
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-9">
       <div className="mb-5 sm:mb-6">
@@ -747,7 +801,7 @@ export function DeliveryRequest() {
       </div>
 
       <form
-        onSubmit={saveDraft}
+        onSubmit={submitRequest}
         className="overflow-visible rounded-xl border border-slate-200 bg-white shadow-[0_8px_30px_rgba(16,35,66,0.07)]"
       >
         <fieldset disabled={saving || Boolean(reservation)} className="m-0 min-w-0 border-0 p-0">
@@ -1128,11 +1182,17 @@ export function DeliveryRequest() {
                 Appointment preference saved in this browser. No delivery window is held; staff
                 coordination and request submission are not connected yet.
               </p>
+            ) : noticeError ? (
+              <p role="alert" className="text-sm font-medium leading-5 text-rose-700">{noticeError}</p>
             ) : (
-              <p className="text-xs leading-5 text-slate-500">
-                {pickupPoint && destinationPoint && drivingDistance && !quote
-                  ? 'Enter a package weight to review the amount due.'
-                  : 'Your details stay in this browser. The receipt on the next page shows the amount due.'}
+              <p className="text-xs leading-5 text-slate-500" role={notifying ? 'status' : undefined}>
+                {notifying
+                  ? 'Sending this request to Tamay…'
+                  : pickupPoint && destinationPoint && drivingDistance && !quote
+                    ? 'Enter a package weight to review the amount due.'
+                    : quote
+                      ? 'Review total sends this request to Tamay and opens the receipt.'
+                      : 'Your details stay in this browser. The receipt on the next page shows the amount due.'}
               </p>
             )}
           </div>
@@ -1148,10 +1208,11 @@ export function DeliveryRequest() {
             {quote ? (
               <button
                 type="button"
-                onClick={reviewTotal}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#c9a227] px-5 text-sm font-bold text-[#102342] shadow-sm transition hover:bg-[#dfbd4f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35558f] sm:flex-none"
+                onClick={() => void reviewTotal()}
+                disabled={notifying}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-[#c9a227] px-5 text-sm font-bold text-[#102342] shadow-sm transition hover:bg-[#dfbd4f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#35558f] disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
               >
-                Review total
+                {notifying ? 'Sending request…' : 'Review total'}
                 <span aria-hidden="true">→</span>
               </button>
             ) : (
