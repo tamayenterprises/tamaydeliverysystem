@@ -119,6 +119,9 @@ export function DeliveryReceipt() {
             <div>
               <dt className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Schedule</dt>
               <dd className="mt-1 font-semibold text-[#102342]">{preferenceLabel(draft.preference)}</dd>
+              {draft.scheduleDetail && (
+                <dd className="mt-1 text-slate-600">{draft.scheduleDetail}</dd>
+              )}
               {draft.deliveryDate && (
                 <dd className="mt-1 text-slate-600">{formatDeliveryDate(draft.deliveryDate)}</dd>
               )}

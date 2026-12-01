@@ -19,9 +19,18 @@ import {
 } from '../../scheduling/utils/calendar'
 import {
   getAvailableWindows,
+  getCustomerDeliveryPeriods,
   getCustomerSchedulingRules,
   reserveWindow,
 } from '../../scheduling/services/schedulingService'
+import {
+  boundsFromOfferedWindows,
+  defaultPeriodBounds,
+  formatPeriodRange,
+  periodRangeLabel,
+  windowFitsPeriod,
+} from '../services/schedulePeriods'
+import type { PeriodBounds } from '../services/schedulePeriods'
 import type {
   AvailableWindow,
   CustomerSchedulingRules,
@@ -176,17 +185,17 @@ const deliveryPreferenceOptions: Array<{
   {
     value: 'morning',
     label: 'Morning Delivery',
-    description: 'Preferred delivery between 8 AM–12 PM.',
+    description: `Preferred delivery between ${formatPeriodRange(defaultPeriodBounds[0])}.`,
   },
   {
     value: 'afternoon',
     label: 'Afternoon Delivery',
-    description: 'Preferred delivery between 12 PM–5 PM.',
+    description: `Preferred delivery between ${formatPeriodRange(defaultPeriodBounds[1])}.`,
   },
   {
     value: 'evening',
     label: 'Evening Delivery',
-    description: 'Preferred delivery between 5 PM–8 PM.',
+    description: `Preferred delivery between ${formatPeriodRange(defaultPeriodBounds[2])}.`,
   },
   {
     value: 'specific_two_hour_window',
@@ -205,21 +214,9 @@ const deliveryPreferenceOptions: Array<{
   },
 ]
 
-const deliveryPreferenceRanges: Partial<Record<DeliveryPreference, [number, number]>> = {
-  morning: [8 * 60, 12 * 60],
-  afternoon: [12 * 60, 17 * 60],
-  evening: [17 * 60, 20 * 60],
-}
 
 const fieldClass =
   'mt-1.5 min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#12233d] outline-none transition placeholder:text-slate-400 hover:border-slate-400 focus:border-[#35558f] focus:ring-2 focus:ring-[#35558f]/15'
-
-function localDateKey(date = new Date()): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Scheduling is temporarily unavailable.'
@@ -240,6 +237,7 @@ function windowsForPreference(
   preference: DeliveryPreference | '',
   windows: AvailableWindow[],
   timeZone: string,
+  bounds: PeriodBounds[],
 ): AvailableWindow[] {
   if (preference === 'specific_two_hour_window') {
     return windows.filter(
@@ -247,14 +245,14 @@ function windowsForPreference(
     )
   }
 
-  const range = preference ? deliveryPreferenceRanges[preference] : undefined
-  if (!range) return windows
+  const range = bounds.find((item) => item.preference === preference)
+  if (!range) return preference === 'morning' || preference === 'afternoon' || preference === 'evening' ? [] : windows
 
-  return windows.filter((window) => {
-    const startsAt = minutesAtTimeZone(window.starts_at, timeZone)
-    const endsAt = minutesAtTimeZone(window.ends_at, timeZone)
-    return startsAt >= range[0] && endsAt <= range[1]
-  })
+  return windows.filter((window) => windowFitsPeriod(
+    minutesAtTimeZone(window.starts_at, timeZone),
+    minutesAtTimeZone(window.ends_at, timeZone),
+    range,
+  ))
 }
 
 function isWindowUnavailable(error: unknown): boolean {
@@ -337,6 +335,7 @@ export function DeliveryRequest() {
   const [saved, setSaved] = useState(false)
   const [availabilityLoadingDate, setAvailabilityLoadingDate] = useState(draft.deliveryDate)
   const [scheduleRules, setScheduleRules] = useState<CustomerSchedulingRules | null>(null)
+  const [periodBounds, setPeriodBounds] = useState(defaultPeriodBounds)
   const [availableWindows, setAvailableWindows] = useState<AvailableWindow[]>([])
   const [loadingRules, setLoadingRules] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -366,6 +365,13 @@ export function DeliveryRequest() {
       .finally(() => {
         if (active) setLoadingRules(false)
       })
+    getCustomerDeliveryPeriods()
+      .then((periods) => {
+        if (!active) return
+        const bounds = boundsFromOfferedWindows(periods)
+        if (bounds.length > 0) setPeriodBounds(bounds)
+      })
+      .catch(() => {})
 
     return () => {
       active = false
@@ -410,20 +416,15 @@ export function DeliveryRequest() {
       && availabilityLoadingDate === draft.deliveryDate,
   )
 
-  const scheduleToday = scheduleRules
-    ? dateInTimeZone(scheduleRules.time_zone, new Date(now))
-    : localDateKey(new Date(now))
-  const minimumDeliveryDate = scheduleRules
-    ? dateInTimeZone(
-        scheduleRules.time_zone,
-        new Date(now + scheduleRules.minimum_advance_minutes * 60_000),
-      )
-    : scheduleToday
-  const maximumDeliveryDate = scheduleRules
-    ? formatDateKey(
-        addDays(parseDateKey(scheduleToday), scheduleRules.maximum_advance_days),
-      )
-    : undefined
+  const scheduleTimeZone = scheduleRules?.time_zone ?? 'America/New_York'
+  const scheduleToday = dateInTimeZone(scheduleTimeZone, new Date(now))
+  const minimumDeliveryDate = dateInTimeZone(
+    scheduleTimeZone,
+    new Date(now + (scheduleRules?.minimum_advance_minutes ?? 0) * 60_000),
+  )
+  const maximumDeliveryDate = formatDateKey(
+    addDays(parseDateKey(scheduleToday), scheduleRules?.maximum_advance_days ?? 30),
+  )
 
   function updateField<K extends keyof DeliveryRequestDraft>(
     field: K,
@@ -488,8 +489,19 @@ export function DeliveryRequest() {
   }
 
   const matchingWindows = scheduleRules
-    ? windowsForPreference(draft.deliveryPreference, availableWindows, scheduleRules.time_zone)
+    ? windowsForPreference(draft.deliveryPreference, availableWindows, scheduleRules.time_zone, periodBounds)
     : []
+  const visiblePreferenceOptions = deliveryPreferenceOptions.flatMap((option) => {
+    if (option.value !== 'morning' && option.value !== 'afternoon' && option.value !== 'evening') {
+      return [option]
+    }
+    const bounds = periodBounds.find((item) => item.preference === option.value)
+    if (!bounds) return []
+    return [{
+      ...option,
+      description: `Preferred delivery between ${formatPeriodRange(bounds)}.`,
+    }]
+  })
 
   function validate() {
     const nextErrors: Record<string, string> = {}
@@ -518,7 +530,8 @@ export function DeliveryRequest() {
         nextErrors.deliveryWindowId = 'Select an available two-hour window.'
       }
     } else if (
-      draft.deliveryPreference
+      scheduleRules
+      && draft.deliveryPreference
       && draft.deliveryPreference !== 'earliest_available'
       && draft.deliveryPreference !== 'appointment_delivery'
       && draft.deliveryDate
@@ -621,6 +634,7 @@ export function DeliveryRequest() {
             draft.deliveryPreference,
             windows,
             scheduleRules?.time_zone ?? '',
+            periodBounds,
           ).some((window) => window.id === draft.deliveryWindowId)) {
             setDraft((current) => ({ ...current, deliveryWindowId: '' }))
           }
@@ -707,6 +721,10 @@ export function DeliveryRequest() {
     notifyingRef.current = true
     setNotifying(true)
     setNoticeError(null)
+    const selectedWindow = matchingWindows.find((window) => window.id === draft.deliveryWindowId)
+    const scheduleDetail = selectedWindow && scheduleRules
+      ? `${formatWindowTime(selectedWindow.starts_at, scheduleRules.time_zone)}–${formatWindowTime(selectedWindow.ends_at, scheduleRules.time_zone)}`
+      : periodRangeLabel(draft.deliveryPreference, periodBounds)
     try {
       const result = await submitDeliveryNotice(deliveryNotice({
         pickupAddress: pickupPoint.formattedAddress,
@@ -716,6 +734,7 @@ export function DeliveryRequest() {
         recipientName: draft.recipientName,
         recipientPhone: draft.recipientPhone,
         preference: draft.deliveryPreference,
+        scheduleDetail,
         deliveryDate: draft.deliveryDate,
         category: draft.packageCategory,
         description: draft.description,
@@ -772,6 +791,7 @@ export function DeliveryRequest() {
       recipientPhone: draft.recipientPhone,
       deliveryDate: draft.deliveryDate,
       distanceEstimated: drivingDistance.source === 'estimated',
+      scheduleDetail,
     })
     navigate('/request/review')
   }
@@ -814,7 +834,9 @@ export function DeliveryRequest() {
               </p>
             ) : scheduleError ? (
               <p role="alert" className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
-                {scheduleError}
+                {scheduleError === 'Scheduling has not been configured by the company yet.'
+                  ? 'Live delivery windows are not published yet. Choose a preference and date, and Tamay confirms the time.'
+                  : scheduleError}
               </p>
             ) : null}
             {loadingRules && (
@@ -827,7 +849,7 @@ export function DeliveryRequest() {
               <legend className="mb-2 text-xs font-semibold text-slate-700 sm:text-sm">
                 When should we deliver?
               </legend>
-              {deliveryPreferenceOptions.map((option) => (
+              {visiblePreferenceOptions.map((option) => (
                 <label
                   key={option.value}
                   className={`flex cursor-pointer gap-3 rounded-md border p-3 transition ${
@@ -872,7 +894,7 @@ export function DeliveryRequest() {
                     value={draft.deliveryDate}
                     onChange={(event) => updateDeliveryDate(event.target.value)}
                     aria-invalid={Boolean(errors.deliveryDate)}
-                    disabled={loadingRules || !scheduleRules || Boolean(reservation)}
+                    disabled={Boolean(reservation)}
                     required
                   />
                 </FormField>

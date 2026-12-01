@@ -78,6 +78,10 @@ export interface Database {
         Args: Record<string, never>
         Returns: CustomerSchedulingRules[]
       }
+      get_customer_delivery_periods: {
+        Args: Record<string, never>
+        Returns: Array<{ label: string; starts_at: string; ends_at: string }>
+      }
       reserve_delivery_window: {
         Args: { p_window_id: string }
         Returns: ReservationHandle[]

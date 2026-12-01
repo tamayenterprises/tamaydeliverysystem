@@ -134,6 +134,16 @@ export async function getAvailableWindows(
   return data ?? []
 }
 
+export async function getCustomerDeliveryPeriods(): Promise<Array<{
+  label: string
+  starts_at: string
+  ends_at: string
+}>> {
+  const { data, error } = await requireSupabase().rpc('get_customer_delivery_periods')
+  if (error) throw error
+  return data ?? []
+}
+
 export async function getCustomerSchedulingRules(): Promise<CustomerSchedulingRules> {
   const { data, error } = await requireSupabase().rpc('get_customer_scheduling_rules')
   if (error) throw error
