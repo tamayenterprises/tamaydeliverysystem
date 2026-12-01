@@ -121,9 +121,6 @@ function readStoredRequest(): {
         || deliveryPreference === 'morning'
         || deliveryPreference === 'afternoon'
         || deliveryPreference === 'evening'
-        || deliveryPreference === 'specific_two_hour_window'
-        || deliveryPreference === 'specific_date'
-        || deliveryPreference === 'appointment_delivery'
       ) ? deliveryPreference : '',
       deliveryDate: storedText(parsed.deliveryDate, ''),
       deliveryWindowId: storedText(parsed.deliveryWindowId, ''),
@@ -196,21 +193,6 @@ const deliveryPreferenceOptions: Array<{
     value: 'evening',
     label: 'Evening Delivery',
     description: 'An evening window published by Tamay.',
-  },
-  {
-    value: 'specific_two_hour_window',
-    label: 'Specific 2-Hour Window',
-    description: 'Choose a specific available two-hour period.',
-  },
-  {
-    value: 'specific_date',
-    label: 'Specific Date',
-    description: 'Choose a delivery date without selecting an exact time.',
-  },
-  {
-    value: 'appointment_delivery',
-    label: 'Appointment Delivery',
-    description: 'The company coordinates a specific time with the recipient.',
   },
 ]
 
