@@ -24,6 +24,13 @@ export function CustomerLayout() {
 
           <nav aria-label="Main navigation" className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <NavLink
+              to="/admin/scheduling"
+              className="inline-flex min-h-10 items-center rounded-md px-2.5 py-2 text-xs font-semibold text-slate-600 transition hover:text-[#35558f] sm:px-3 sm:text-sm"
+            >
+              <span className="sm:hidden">Admin</span>
+              <span className="hidden sm:inline">Admin sign in</span>
+            </NavLink>
+            <NavLink
               to="/"
               end
               className={({ isActive }) =>
