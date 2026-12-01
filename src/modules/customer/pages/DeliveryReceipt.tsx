@@ -4,23 +4,10 @@ import { formatQuoteDollars } from '../services/quote'
 import {
   cargoLabel,
   categoryLabel,
-  preferenceLabel,
   quoteFromCheckoutDraft,
   receiptCharges,
 } from '../services/receipt'
 import { loadCheckoutDraft } from '../types/checkout'
-
-function formatDeliveryDate(value: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!match) return value
-  const [, year, month, day] = match
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${year}-${month}-${day}T00:00:00Z`))
-}
 
 function measurement(value: number, unit: string): string | null {
   return value > 0 ? `${value} ${unit}` : null
@@ -46,7 +33,7 @@ export function DeliveryReceipt() {
           Review the amount due
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          This receipt uses the pickup, destination, schedule, and package details you entered.
+          This receipt uses the pickup, destination, and package details you entered.
           Checkout is the next step, where you add your name, phone, billing address, and card.
         </p>
       </div>
@@ -115,16 +102,6 @@ export function DeliveryReceipt() {
                   cargoLabel(quote.cargoClass),
                 ].filter(Boolean).join(' · ')}
               </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Schedule</dt>
-              <dd className="mt-1 font-semibold text-[#102342]">{preferenceLabel(draft.preference)}</dd>
-              {draft.scheduleDetail && (
-                <dd className="mt-1 text-slate-600">{draft.scheduleDetail}</dd>
-              )}
-              {draft.deliveryDate && (
-                <dd className="mt-1 text-slate-600">{formatDeliveryDate(draft.deliveryDate)}</dd>
-              )}
             </div>
             <div>
               <dt className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Distance</dt>

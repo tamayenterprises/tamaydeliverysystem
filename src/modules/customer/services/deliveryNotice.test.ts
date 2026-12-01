@@ -8,8 +8,6 @@ const request = {
   destinationAddress: '265 College St, New Haven, CT 06510, USA',
   recipientName: 'Jordan Lee',
   recipientPhone: '8605550199',
-  preference: 'morning' as const,
-  deliveryDate: '2026-12-02',
   category: 'box' as const,
   description: 'Boxed tool set',
   lengthInches: 128,
@@ -30,8 +28,6 @@ describe('delivery notice', () => {
     expect(notice._subject).toBe('New Tamay delivery request from Alex Rivera')
     expect(notice['Pickup address']).toBe(request.pickupAddress)
     expect(notice['Destination address']).toBe(request.destinationAddress)
-    expect(notice.Schedule).toBe('Morning delivery')
-    expect(notice['Delivery date']).toBe('December 2, 2026')
     expect(notice.Package).toBe('Box or parcel')
     expect(notice['Special handling']).toBe('Fragile items')
     expect(notice.Distance).toBe('38.9 miles')
@@ -44,7 +40,6 @@ describe('delivery notice', () => {
       ...request,
       pickupContactName: ' ',
       specialHandling: '',
-      deliveryDate: '',
       lengthInches: 0,
       distanceEstimated: true,
     })
@@ -52,7 +47,6 @@ describe('delivery notice', () => {
     expect(notice._subject).toBe('New Tamay delivery request from Jordan Lee')
     expect(notice['Pickup contact']).toBe('Not provided')
     expect(notice['Special handling']).toBe('None')
-    expect(notice['Delivery date']).toBe('Not selected')
     expect(notice['Length (in)']).toBe('Not provided')
     expect(notice.Distance).toBe('38.9 miles (estimated from the two locations)')
   })

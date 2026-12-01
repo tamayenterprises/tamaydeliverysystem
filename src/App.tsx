@@ -5,7 +5,6 @@ import { CheckoutReturn } from './modules/customer/pages/CheckoutReturn'
 import { CustomerHome } from './modules/customer/pages/CustomerHome'
 import { DeliveryReceipt } from './modules/customer/pages/DeliveryReceipt'
 import { DeliveryRequest } from './modules/customer/pages/DeliveryRequest'
-import { AdminScheduling } from './modules/scheduling/pages/AdminScheduling'
 
 function App() {
   return (
@@ -17,7 +16,6 @@ function App() {
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/checkout/return" element={<CheckoutReturn />} />
       </Route>
-      <Route path="/admin/scheduling" element={<AdminScheduling />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

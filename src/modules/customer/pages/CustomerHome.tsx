@@ -39,8 +39,8 @@ export function CustomerHome() {
               Delivery you can count on. <span className="text-[#d7b844]">Handled with care.</span>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg sm:leading-8">
-              Schedule a pickup with our company-operated fleet. Share a few details
-              and our team will take it from there.
+              Request a pickup with our company-operated fleet. Share a few details,
+              review the amount due, and pay by card.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
@@ -75,8 +75,8 @@ export function CustomerHome() {
             <ol className="mt-6 space-y-4">
               {[
                 ['01', 'Tell us what you’re sending', 'Pickup, destination, and package details.'],
-                ['02', 'Choose a delivery window', 'Select a time that works for you.'],
-                ['03', 'Our team takes it from there', 'We coordinate your delivery with care.'],
+                ['02', 'Review the amount due', 'See the price before you pay.'],
+                ['03', 'Pay by card', 'Tamay receives the request after payment.'],
               ].map(([number, title, detail]) => (
                 <li key={number} className="flex gap-3.5">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#c9a227]/40 text-xs font-bold text-[#e0c65e]">
