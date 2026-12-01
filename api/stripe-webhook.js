@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 
-export async function POST(request: Request) {
+export async function POST(request) {
   const secret = process.env.STRIPE_WEBHOOK_SECRET?.trim()
   const key = process.env.STRIPE_SECRET_KEY?.trim()
   const signature = request.headers.get('stripe-signature')
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
 
   const stripe = new Stripe(key)
   const payload = await request.text()
-  let event: Stripe.Event
+  let event
   try {
     event = stripe.webhooks.constructEvent(payload, signature, secret)
   } catch {
