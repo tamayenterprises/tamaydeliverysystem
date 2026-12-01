@@ -56,6 +56,7 @@ export function deliveryNotice(input: {
   recipientName: string
   recipientPhone: string
   preference: DeliveryPreference | ''
+  scheduleDetail?: string
   deliveryDate: string
   category: PackageCategory
   description: string
@@ -82,7 +83,9 @@ export function deliveryNotice(input: {
     'Destination address': input.destinationAddress,
     'Recipient name': provided(input.recipientName),
     'Recipient phone': provided(input.recipientPhone),
-    Schedule: preferenceLabel(input.preference),
+    Schedule: input.scheduleDetail
+      ? `${preferenceLabel(input.preference)}, ${input.scheduleDetail}`
+      : preferenceLabel(input.preference),
     'Delivery date': deliveryDateLabel(input.deliveryDate),
     Package: categoryLabel(input.category),
     Description: provided(input.description),

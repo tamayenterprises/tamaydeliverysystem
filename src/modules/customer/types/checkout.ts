@@ -40,6 +40,7 @@ export type CheckoutDraft = {
   recipientPhone: string
   deliveryDate: string
   distanceEstimated: boolean
+  scheduleDetail: string
 }
 
 function text(value: unknown): string {
@@ -93,6 +94,7 @@ export function loadCheckoutDraft(): CheckoutDraft | null {
       recipientPhone: text(parsed.recipientPhone),
       deliveryDate: text(parsed.deliveryDate),
       distanceEstimated: parsed.distanceEstimated === true,
+      scheduleDetail: text(parsed.scheduleDetail),
     }
   } catch {
     return null
