@@ -26,13 +26,11 @@ import {
 import {
   boundsFromOfferedWindows,
   defaultPeriodBounds,
-  formatMinutes,
-  minutesFromTime,
-  periodForStart,
+  formatPeriodRange,
   periodRangeLabel,
   windowFitsPeriod,
 } from '../services/schedulePeriods'
-import type { OfferedWindow, PeriodBounds } from '../services/schedulePeriods'
+import type { PeriodBounds } from '../services/schedulePeriods'
 import type {
   AvailableWindow,
   CustomerSchedulingRules,
@@ -338,7 +336,7 @@ export function DeliveryRequest() {
   const [availabilityLoadingDate, setAvailabilityLoadingDate] = useState(draft.deliveryDate)
   const [scheduleRules, setScheduleRules] = useState<CustomerSchedulingRules | null>(null)
   const [periodBounds, setPeriodBounds] = useState(defaultPeriodBounds)
-  const [offeredWindows, setOfferedWindows] = useState<OfferedWindow[]>([])
+  const [publishedPeriods, setPublishedPeriods] = useState(false)
   const [availableWindows, setAvailableWindows] = useState<AvailableWindow[]>([])
   const [loadingRules, setLoadingRules] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -371,9 +369,11 @@ export function DeliveryRequest() {
     getCustomerDeliveryPeriods()
       .then((periods) => {
         if (!active) return
-        setOfferedWindows(periods)
         const bounds = boundsFromOfferedWindows(periods)
-        if (bounds.length > 0) setPeriodBounds(bounds)
+        if (bounds.length > 0) {
+          setPeriodBounds(bounds)
+          setPublishedPeriods(true)
+        }
       })
       .catch(() => {})
 
@@ -459,23 +459,6 @@ export function DeliveryRequest() {
     })
   }
 
-  function selectPublishedWindow(window: AvailableWindow) {
-    const preference = periodForStart(minutesAtTimeZone(window.starts_at, scheduleTimeZone))
-    setDraft((current) => ({
-      ...current,
-      deliveryPreference: preference,
-      deliveryWindowId: window.id,
-    }))
-    setSaved(false)
-    setScheduleError(null)
-    setErrors((current) => {
-      const next = { ...current }
-      delete next.deliveryPreference
-      delete next.deliveryWindowId
-      return next
-    })
-  }
-
   function updateDeliveryPreference(preference: DeliveryPreference) {
     const deliveryDate = preference === 'earliest_available' ? '' : draft.deliveryDate
     setDraft((current) => ({
@@ -509,6 +492,23 @@ export function DeliveryRequest() {
     : []
   const choosingPublishedTime = draft.deliveryPreference !== 'earliest_available'
     && draft.deliveryPreference !== 'appointment_delivery'
+    && draft.deliveryPreference !== 'specific_date'
+  const visiblePreferenceOptions = deliveryPreferenceOptions.flatMap((option) => {
+    if (option.value !== 'morning' && option.value !== 'afternoon' && option.value !== 'evening') {
+      return [option]
+    }
+    if (!publishedPeriods) return []
+    const bounds = periodBounds.find((item) => item.preference === option.value)
+    if (!bounds) return []
+    return [{
+      ...option,
+      description: `Preferred delivery between ${formatPeriodRange(bounds)}.`,
+    }]
+  })
+  const selectedWindow = choosingPublishedTime
+    ? matchingWindows.find((window) => window.id === draft.deliveryWindowId)
+      ?? (matchingWindows.length === 1 ? matchingWindows[0] : undefined)
+    : undefined
 
   function validate() {
     const nextErrors: Record<string, string> = {}
@@ -725,8 +725,7 @@ export function DeliveryRequest() {
 
   async function reviewTotal() {
     if (!quote || !pickupPoint || !destinationPoint || !drivingDistance || notifyingRef.current) return
-    const selectedWindow = availableWindows.find((window) => window.id === draft.deliveryWindowId)
-    if (!scheduleRules || (choosingPublishedTime && (!draft.deliveryDate || !selectedWindow))) {
+    if (!scheduleRules || (draft.deliveryPreference !== 'earliest_available' && !draft.deliveryDate) || (choosingPublishedTime && !selectedWindow)) {
       setNoticeError(scheduleRules
         ? 'Choose a delivery date and one of the open times.'
         : 'Delivery hours are not published yet.')
@@ -855,23 +854,14 @@ export function DeliveryRequest() {
             {loadingRules && (
               <p role="status" className="mb-3 text-sm text-slate-600">Loading delivery options…</p>
             )}
-            {scheduleRules && offeredWindows.length > 0 && (
-              <ul className="mb-4 grid gap-2 sm:grid-cols-2">
-                {offeredWindows.map((window) => (
-                  <li key={`${window.label}-${window.starts_at}-${window.ends_at}`} className="rounded-md border border-slate-200 bg-[#f8f5ee] px-3 py-2 text-sm text-[#102342]">
-                    <span className="font-bold">{window.label}</span>
-                    <span className="mt-0.5 block text-xs text-slate-600">
-                      {formatMinutes(minutesFromTime(window.starts_at))}–{formatMinutes(minutesFromTime(window.ends_at))}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <fieldset className="mb-4 grid gap-2 sm:grid-cols-2">
+            <fieldset
+              className="mb-4 grid gap-2 sm:grid-cols-2"
+              aria-describedby={errors.deliveryPreference ? 'delivery-preference-error' : undefined}
+            >
               <legend className="mb-2 text-xs font-semibold text-slate-700 sm:text-sm">
-                Or choose how the time is assigned
+                When should we deliver?
               </legend>
-              {deliveryPreferenceOptions.filter((option) => option.value === 'earliest_available' || option.value === 'appointment_delivery').map((option) => (
+              {visiblePreferenceOptions.map((option) => (
                 <label
                   key={option.value}
                   className={`flex cursor-pointer gap-3 rounded-md border p-3 transition ${
@@ -890,7 +880,9 @@ export function DeliveryRequest() {
                   />
                   <span>
                     <span className="block text-sm font-bold text-[#102342]">{option.label}</span>
-                    <span className="mt-0.5 block text-xs leading-5 text-slate-600">{option.description}</span>
+                    <span className="mt-0.5 block text-xs leading-5 text-slate-600">
+                      {option.description}
+                    </span>
                   </span>
                 </label>
               ))}
@@ -900,7 +892,7 @@ export function DeliveryRequest() {
                 {errors.deliveryPreference}
               </p>
             )}
-            {scheduleRules && choosingPublishedTime && (
+            {draft.deliveryPreference && draft.deliveryPreference !== 'earliest_available' && (
               <div className="mb-4 max-w-sm">
                 <FormField
                   label="Requested delivery date"
@@ -941,17 +933,28 @@ export function DeliveryRequest() {
               <div className="mb-4" aria-live="polite">
                 {loadingWindows ? (
                   <p role="status" className="text-sm text-slate-600">Checking open delivery times…</p>
-                ) : availableWindows.length === 0 ? (
+                ) : matchingWindows.length === 0 ? (
                   <p className="text-sm text-slate-600">
-                    No delivery times are open on this date. Choose another date.
+                    No delivery times are open for this choice on this date. Choose another date.
+                  </p>
+                ) : matchingWindows.length === 1 && selectedWindow ? (
+                  <p className="text-sm text-slate-600">
+                    Open time:{' '}
+                    <span className="font-bold text-[#102342]">
+                      {formatWindowTime(selectedWindow.starts_at, scheduleRules.time_zone)}
+                      {' – '}
+                      {formatWindowTime(selectedWindow.ends_at, scheduleRules.time_zone)}
+                    </span>
                   </p>
                 ) : (
                   <fieldset aria-describedby={errors.deliveryWindowId ? 'delivery-window-error' : undefined}>
                     <legend className="text-xs font-semibold text-slate-700 sm:text-sm">
-                      Open delivery times
+                      {draft.deliveryPreference === 'specific_two_hour_window'
+                        ? 'Choose an available two-hour window'
+                        : 'Choose an open time'}
                     </legend>
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {availableWindows.map((window) => (
+                      {matchingWindows.map((window) => (
                         <label
                           key={window.id}
                           className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-md border p-3 transition ${
@@ -965,7 +968,7 @@ export function DeliveryRequest() {
                             name="deliveryWindow"
                             value={window.id}
                             checked={draft.deliveryWindowId === window.id}
-                            onChange={() => selectPublishedWindow(window)}
+                            onChange={() => updateField('deliveryWindowId', window.id)}
                             className="h-4 w-4 accent-[#35558f]"
                           />
                           <span className="text-sm font-bold text-[#102342]">
