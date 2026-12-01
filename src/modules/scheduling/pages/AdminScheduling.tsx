@@ -30,7 +30,8 @@ import {
   saveWindowTemplate,
   setWindowTemplateEnabled,
 } from '../services/schedulingService'
-import { supabaseConfiguration } from '../../../services/supabase/client'
+import { supabase, supabaseConfiguration } from '../../../services/supabase/client'
+import { AdminSignIn } from './AdminSignIn'
 
 type AdminTab = 'calendar' | 'hours' | 'windows' | 'closures' | 'reservations'
 type HoursDraft = Omit<OperatingHours, 'updated_at'>
@@ -166,6 +167,8 @@ export function AdminScheduling() {
     reason: '',
   })
   const [loading, setLoading] = useState(true)
+  const [sessionReady, setSessionReady] = useState(() => !supabase)
+  const [signedIn, setSignedIn] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -200,6 +203,25 @@ export function AdminScheduling() {
   }, [applySchedule, startDate, endDate])
 
   useEffect(() => {
+    if (!supabase) return
+    let active = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return
+      setSignedIn(Boolean(data.session))
+      setSessionReady(true)
+    })
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSignedIn(Boolean(session))
+      setSessionReady(true)
+    })
+    return () => {
+      active = false
+      data.subscription.unsubscribe()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!sessionReady || !signedIn) return
     let active = true
     loadAdminSchedule(startDate, endDate)
       .then((result) => {
@@ -217,7 +239,7 @@ export function AdminScheduling() {
     return () => {
       active = false
     }
-  }, [applySchedule, startDate, endDate])
+  }, [applySchedule, sessionReady, signedIn, startDate, endDate])
 
   const windowsByDate = useMemo(() => {
     const grouped = new Map<string, AdminScheduleData['windows']>()
@@ -405,6 +427,10 @@ export function AdminScheduling() {
     </button>
   ))
 
+  if (sessionReady && supabaseConfiguration.isComplete && !signedIn) {
+    return <AdminSignIn />
+  }
+
   return (
     <main className="min-h-screen bg-[#f4f6f9]">
       <header className="border-b border-slate-200 bg-white">
@@ -413,6 +439,16 @@ export function AdminScheduling() {
             <p className="text-[10px] font-extrabold uppercase tracking-[0.17em] text-[#8c7117]">Operations</p>
             <h1 className="mt-1 font-[Georgia] text-2xl text-[#102342] sm:text-3xl">Scheduling</h1>
           </div>
+          <div className="flex items-center gap-2">
+          {signedIn && (
+            <button
+              type="button"
+              onClick={() => void supabase?.auth.signOut()}
+              className="inline-flex min-h-10 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 sm:px-4 sm:text-sm"
+            >
+              Sign out
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void refresh()}
@@ -424,6 +460,7 @@ export function AdminScheduling() {
             </svg>
             Refresh
           </button>
+          </div>
         </div>
         <nav aria-label="Scheduling sections" className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8">
           {visibleTabs}
