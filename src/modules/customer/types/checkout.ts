@@ -35,6 +35,7 @@ export type CheckoutDraft = {
   totalCents: number
   description: string
   pickupContactName: string
+  pickupContactEmail: string
   pickupContactPhone: string
   recipientName: string
   recipientPhone: string
@@ -50,6 +51,14 @@ function text(value: unknown): string {
 function finiteNumber(value: unknown, fallback = 0): number {
   const parsed = typeof value === 'number' ? value : Number(value)
   return Number.isFinite(parsed) ? parsed : fallback
+}
+
+export function checkoutContactFromDraft(draft: CheckoutDraft) {
+  return {
+    name: draft.pickupContactName.trim() || draft.recipientName.trim(),
+    email: draft.pickupContactEmail.trim(),
+    phone: draft.pickupContactPhone.trim() || draft.recipientPhone.trim(),
+  }
 }
 
 export function saveCheckoutDraft(draft: CheckoutDraft) {
@@ -89,6 +98,7 @@ export function loadCheckoutDraft(): CheckoutDraft | null {
       totalCents: Math.max(0, finiteNumber(parsed.totalCents)),
       description: text(parsed.description),
       pickupContactName: text(parsed.pickupContactName),
+      pickupContactEmail: text(parsed.pickupContactEmail),
       pickupContactPhone: text(parsed.pickupContactPhone),
       recipientName: text(parsed.recipientName),
       recipientPhone: text(parsed.recipientPhone),

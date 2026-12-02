@@ -57,6 +57,7 @@ export function CheckoutReturn() {
     void submitNoticeRef.current(deliveryNotice({
       pickupAddress: draft.pickupAddress,
       pickupContactName: draft.pickupContactName,
+      pickupContactEmail: draft.pickupContactEmail,
       pickupContactPhone: draft.pickupContactPhone,
       destinationAddress: draft.destinationAddress,
       recipientName: draft.recipientName,

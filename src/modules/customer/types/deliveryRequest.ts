@@ -18,6 +18,7 @@ export type DeliveryPreference =
 export interface DeliveryRequestDraft {
   pickupAddress: string
   pickupContactName: string
+  pickupContactEmail: string
   pickupContactPhone: string
   destinationAddress: string
   recipientName: string

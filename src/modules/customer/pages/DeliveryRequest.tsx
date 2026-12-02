@@ -14,6 +14,7 @@ const STORAGE_KEY = 'tamay-delivery-request-draft'
 const initialDraft: DeliveryRequestDraft = {
   pickupAddress: '',
   pickupContactName: '',
+  pickupContactEmail: '',
   pickupContactPhone: '',
   destinationAddress: '',
   recipientName: '',
@@ -77,6 +78,7 @@ function readStoredRequest(): {
       ...initialDraft,
       pickupAddress: storedText(parsed.pickupAddress, ''),
       pickupContactName: storedText(parsed.pickupContactName, ''),
+      pickupContactEmail: storedText(parsed.pickupContactEmail, ''),
       pickupContactPhone: storedText(parsed.pickupContactPhone, ''),
       destinationAddress: storedText(parsed.destinationAddress, ''),
       recipientName: storedText(parsed.recipientName, ''),
@@ -210,6 +212,9 @@ export function DeliveryRequest() {
     const nextErrors: Record<string, string> = {}
     if (!draft.pickupAddress.trim()) nextErrors.pickupAddress = 'Enter the pickup address.'
     if (!draft.pickupContactName.trim()) nextErrors.pickupContactName = 'Enter a contact name.'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.pickupContactEmail.trim())) {
+      nextErrors.pickupContactEmail = 'Enter a contact email.'
+    }
     if (!draft.pickupContactPhone.trim()) nextErrors.pickupContactPhone = 'Enter a contact phone number.'
     if (!draft.destinationAddress.trim()) nextErrors.destinationAddress = 'Enter the destination address.'
     if (!draft.recipientName.trim()) nextErrors.recipientName = 'Enter the recipient name.'
@@ -284,6 +289,7 @@ export function DeliveryRequest() {
       totalCents: quote.totalCents,
       description: draft.description,
       pickupContactName: draft.pickupContactName,
+      pickupContactEmail: draft.pickupContactEmail,
       pickupContactPhone: draft.pickupContactPhone,
       recipientName: draft.recipientName,
       recipientPhone: draft.recipientPhone,
@@ -365,6 +371,19 @@ export function DeliveryRequest() {
                   aria-invalid={Boolean(errors.pickupContactPhone)}
                 />
               </FormField>
+              <div className="col-span-2">
+                <FormField label="Contact email" error={errors.pickupContactEmail}>
+                  <input
+                    className={fieldClass}
+                    type="email"
+                    autoComplete="email"
+                    inputMode="email"
+                    value={draft.pickupContactEmail}
+                    onChange={(event) => updateField('pickupContactEmail', event.target.value)}
+                    aria-invalid={Boolean(errors.pickupContactEmail)}
+                  />
+                </FormField>
+              </div>
             </div>
           </section>
 

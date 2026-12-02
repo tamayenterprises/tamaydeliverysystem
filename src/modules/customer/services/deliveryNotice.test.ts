@@ -4,6 +4,7 @@ import { deliveryNotice } from './deliveryNotice'
 const request = {
   pickupAddress: '100 Pearl St, Hartford, CT 06103, USA',
   pickupContactName: 'Alex Rivera',
+  pickupContactEmail: 'alex@example.com',
   pickupContactPhone: '8605550101',
   destinationAddress: '265 College St, New Haven, CT 06510, USA',
   recipientName: 'Jordan Lee',
@@ -27,6 +28,7 @@ describe('delivery notice', () => {
 
     expect(notice._subject).toBe('New Tamay delivery request from Alex Rivera')
     expect(notice['Pickup address']).toBe(request.pickupAddress)
+    expect(notice['Pickup email']).toBe('alex@example.com')
     expect(notice['Destination address']).toBe(request.destinationAddress)
     expect(notice.Package).toBe('Box or parcel')
     expect(notice['Special handling']).toBe('Fragile items')
@@ -39,6 +41,7 @@ describe('delivery notice', () => {
     const notice = deliveryNotice({
       ...request,
       pickupContactName: ' ',
+      pickupContactEmail: ' ',
       specialHandling: '',
       lengthInches: 0,
       distanceEstimated: true,
@@ -46,6 +49,7 @@ describe('delivery notice', () => {
 
     expect(notice._subject).toBe('New Tamay delivery request from Jordan Lee')
     expect(notice['Pickup contact']).toBe('Not provided')
+    expect(notice['Pickup email']).toBe('Not provided')
     expect(notice['Special handling']).toBe('None')
     expect(notice['Length (in)']).toBe('Not provided')
     expect(notice.Distance).toBe('38.9 miles (estimated from the two locations)')

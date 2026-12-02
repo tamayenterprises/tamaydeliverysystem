@@ -9,6 +9,7 @@ export type DeliveryNotice = {
   _subject: string
   'Pickup address': string
   'Pickup contact': string
+  'Pickup email': string
   'Pickup phone': string
   'Destination address': string
   'Recipient name': string
@@ -37,6 +38,7 @@ function inches(value: number): string {
 export function deliveryNotice(input: {
   pickupAddress: string
   pickupContactName: string
+  pickupContactEmail: string
   pickupContactPhone: string
   destinationAddress: string
   recipientName: string
@@ -62,6 +64,7 @@ export function deliveryNotice(input: {
     _subject: `New Tamay delivery request from ${contact}`,
     'Pickup address': input.pickupAddress,
     'Pickup contact': provided(input.pickupContactName),
+    'Pickup email': provided(input.pickupContactEmail),
     'Pickup phone': provided(input.pickupContactPhone),
     'Destination address': input.destinationAddress,
     'Recipient name': provided(input.recipientName),

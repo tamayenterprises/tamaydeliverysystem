@@ -34,7 +34,7 @@ export function DeliveryReceipt() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
           This receipt uses the pickup, destination, and package details you entered.
-          Checkout is the next step, where you add your name, phone, billing address, and card.
+          Checkout already has the contact name, email, and phone.
         </p>
       </div>
 
@@ -71,6 +71,9 @@ export function DeliveryReceipt() {
               <p className="mt-1 text-sm font-semibold leading-6 text-[#102342]">{draft.pickupAddress}</p>
               {draft.pickupContactName && (
                 <p className="mt-1 text-sm text-slate-600">{draft.pickupContactName}</p>
+              )}
+              {draft.pickupContactEmail && (
+                <p className="text-sm text-slate-600">{draft.pickupContactEmail}</p>
               )}
               {draft.pickupContactPhone && (
                 <p className="text-sm text-slate-600">{draft.pickupContactPhone}</p>
